@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["bom1"],
   "buildCommand": "npm run db:generate -w backend && npm run build",
   "outputDirectory": "frontend/dist",
   "installCommand": "npm install --include=dev",
