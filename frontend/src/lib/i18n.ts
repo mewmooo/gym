@@ -511,7 +511,7 @@ export const translations = {
 
     // Profile (continued)
     'profile.privacyNote': 'Anda memiliki kontrol penuh atas data Anda. Data AI dan riwayat dapat dihapus tanpa menghapus akun.',
-    'profile.deleteDataDesc': 'Ini akan menghapus riwayat latihan, nutrisi, kebiasaan, dan data recovery Anda. Akun dan profil tetap tersimpan.',
+    'profile.deleteDataDesc': 'Ini akan menghapus SEMUA data Anda — latihan, nutrisi, kebiasaan, recovery, tujuan, pencapaian, XP, dan profil — lalu memulai dari awal (onboarding). Akun/login tetap tersimpan.',
     'profile.nutritionCaloriesOnly': 'Hanya Kalori',
     'profile.nutritionMacros': 'Kalori + Makro',
     'profile.nutritionFull': 'Detail Lengkap',
@@ -1041,7 +1041,7 @@ export const translations = {
 
     // Profile (continued)
     'profile.privacyNote': 'You have full control over your data. AI data and history can be deleted without deleting your account.',
-    'profile.deleteDataDesc': 'This will delete your workout, nutrition, habit, and recovery data. Your account and profile stay intact.',
+    'profile.deleteDataDesc': 'This deletes ALL your data — workouts, nutrition, habits, recovery, goals, achievements, XP, and profile — then starts over from onboarding. Your login stays intact.',
     'profile.nutritionCaloriesOnly': 'Calories Only',
     'profile.nutritionMacros': 'Calories + Macros',
     'profile.nutritionFull': 'Full Details',
