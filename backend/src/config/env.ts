@@ -20,6 +20,9 @@ const schema = z.object({
   AI_MAX_TOKENS: z.coerce.number().default(2000),
   STORAGE_DRIVER: z.string().default('local'),
   STORAGE_LOCAL_DIR: z.string().default('./uploads'),
+  SUPABASE_URL: z.string().optional().default(''),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().optional().default(''),
+  SUPABASE_STORAGE_BUCKET: z.string().default('fitquest'),
   APP_TIMEZONE: z.string().default('Asia/Jakarta'),
 });
 
