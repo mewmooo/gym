@@ -187,7 +187,6 @@ export async function generateWorkoutPlan(userId: string, extra?: string) {
   const { data } = await aiJson(
     {
       temperature: 0.4,
-      maxTokens: 2000,
       messages: [
         {
           role: 'system',

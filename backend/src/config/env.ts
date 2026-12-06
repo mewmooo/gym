@@ -17,7 +17,7 @@ const schema = z.object({
   AI_MODEL_TEXT: z.string().default('deep_seek'),
   AI_MODEL_VISION: z.string().default('deep_seek'),
   AI_TIMEOUT_MS: z.coerce.number().default(45000),
-  AI_MAX_TOKENS: z.coerce.number().default(0), // 0 = no limit (let the model decide)
+  AI_MAX_TOKENS: z.coerce.number().default(100000), // high cap so long answers are never truncated
   STORAGE_DRIVER: z.string().default('local'),
   STORAGE_LOCAL_DIR: z.string().default('./uploads'),
   SUPABASE_URL: z.string().optional().default(''),
