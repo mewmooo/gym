@@ -41,6 +41,8 @@ export async function analyzeFoodImage(imageDataUrl: string, clarification?: str
     {
       model: env.AI_MODEL_VISION,
       temperature: 0.2,
+      // glm-5v accepts low but rejects "none", so keep a small reasoning budget.
+      reasoningEffort: 'low',
       messages: [
         {
           role: 'system',

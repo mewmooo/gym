@@ -18,7 +18,7 @@ export interface ChatRequestBody {
   /** Request SSE streaming so long generations never idle-timeout upstream. */
   stream: boolean;
   /** Lower reasoning effort keeps latency well inside the serverless limit. */
-  reasoning_effort?: 'low' | 'medium' | 'high';
+  reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high';
   response_format?: { type: 'json_object' };
 }
 
@@ -28,7 +28,7 @@ export function buildChatBody(input: {
   temperature: number;
   maxTokens?: number;
   jsonMode?: boolean;
-  reasoningEffort?: 'low' | 'medium' | 'high';
+  reasoningEffort?: 'none' | 'minimal' | 'low' | 'medium' | 'high';
 }): ChatRequestBody {
   const body: ChatRequestBody = {
     model: input.model,

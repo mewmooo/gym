@@ -1,6 +1,7 @@
 import { env, isAiConfigured } from '../../config/env.js';
 import { ApiError } from '../../lib/errors.js';
 import { buildChatBody, createSseAccumulator, resolveContent, type ChatContent, type ChatMessage, type ChatRole, type SseResult, type StreamUsage } from './request.js';
+import { extractJson } from './json.js';
 
 export type { ChatContent, ChatMessage, ChatRole };
 
@@ -10,7 +11,7 @@ export interface AiCallOptions {
   temperature?: number;
   maxTokens?: number;
   jsonMode?: boolean;
-  reasoningEffort?: 'low' | 'medium' | 'high';
+  reasoningEffort?: 'none' | 'minimal' | 'low' | 'medium' | 'high';
   timeoutMs?: number;
   signal?: AbortSignal;
 }
@@ -182,28 +183,19 @@ export async function aiChat(opts: AiCallOptions): Promise<AiResult> {
  * Every agent that needs structured output must go through this.
  */
 export async function aiJson<T>(opts: AiCallOptions, validator: (value: unknown) => T): Promise<{ data: T; raw: AiResult }> {
-  const raw = await aiChat({ ...opts, reasoningEffort: opts.reasoningEffort ?? 'low', jsonMode: true });
+  const raw = await aiChat({ ...opts, reasoningEffort: opts.reasoningEffort ?? 'none', jsonMode: true });
   let parsed: unknown;
+  const json = extractJson(raw.content);
   try {
-    parsed = JSON.parse(extractJson(raw.content));
+    parsed = JSON.parse(json);
   } catch {
-    throw new ApiError('AI_INVALID_OUTPUT', 'Output AI bukan JSON yang valid');
+    throw new ApiError('AI_INVALID_OUTPUT', 'Output AI bukan JSON yang valid', raw.content.slice(0, 400));
   }
   try {
     return { data: validator(parsed), raw };
   } catch (err) {
     throw new ApiError('AI_INVALID_OUTPUT', 'Struktur output AI tidak sesuai', (err as Error).message);
   }
-}
-
-/** Models sometimes wrap JSON in prose or fences; recover the object body. */
-function extractJson(text: string): string {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  if (fenced) return fenced[1].trim();
-  const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
-  if (start >= 0 && end > start) return text.slice(start, end + 1);
-  return text.trim();
 }
 
 export const aiStatus = () => ({

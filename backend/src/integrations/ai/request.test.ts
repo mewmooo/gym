@@ -103,5 +103,6 @@ describe('buildChatBody', () => {
   it('forwards reasoning_effort only when provided', () => {
     expect(buildChatBody(base).reasoning_effort).toBeUndefined();
     expect(buildChatBody({ ...base, reasoningEffort: 'low' }).reasoning_effort).toBe('low');
+    expect(buildChatBody({ ...base, reasoningEffort: 'none' }).reasoning_effort).toBe('none');
   });
 });

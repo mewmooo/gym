@@ -12,6 +12,8 @@ const DEFAULT_NOTIFICATION_PREFS = ['workout', 'nutrition', 'habit', 'recovery',
  * Idempotent: makes sure a freshly created user has the minimum rows the app expects.
  */
 export async function ensureUserDefaults(userId: string) {
+  await prisma.userPreferences.upsert({ where: { userId }, create: { userId }, update: {} });
+
   const existingHabits = await prisma.habit.count({ where: { userId } });
   if (existingHabits === 0) {
     await prisma.habit.createMany({
