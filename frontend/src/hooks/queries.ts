@@ -365,12 +365,46 @@ export const useApplyNutritionTarget = () => {
 
 // ── Food Scanner ──
 
+type ScannerUploadMode = 'signed' | 'multipart';
+
+let scannerModePromise: Promise<ScannerUploadMode> | null = null;
+
+function getScannerUploadMode(): Promise<ScannerUploadMode> {
+  if (!scannerModePromise) {
+    scannerModePromise = api
+      .get<{ mode: ScannerUploadMode }>('/nutrition/scanner/upload-mode')
+      .then((r) => r.mode)
+      .catch(() => 'multipart' as const);
+  }
+  return scannerModePromise;
+}
+
 export const useUploadFoodScan = () =>
   useMutation({
-    mutationFn: (file: File) => {
-      const formData = new FormData();
-      formData.append('image', file);
-      return api.upload<{ scanId: string; imageUrl: string }>('/nutrition/scanner/upload', formData);
+    mutationFn: async (file: File) => {
+      const mode = await getScannerUploadMode();
+      if (mode === 'multipart') {
+        const formData = new FormData();
+        formData.append('image', file);
+        return api.upload<{ scanId: string; imageUrl: string }>('/nutrition/scanner/upload', formData);
+      }
+
+      const contentType = file.type || 'image/jpeg';
+      const meta = await api.post<{
+        scanId: string;
+        signedUrl: string;
+        token: string;
+        path: string;
+        publicUrl: string;
+      }>('/nutrition/scanner/upload-url', { filename: file.name, contentType, size: file.size });
+
+      const put = await fetch(meta.signedUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': contentType },
+        body: file,
+      });
+      if (!put.ok) throw new Error(`Upload ke storage gagal (${put.status})`);
+      return { scanId: meta.scanId, imageUrl: meta.publicUrl };
     },
   });
 

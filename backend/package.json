@@ -9,13 +9,16 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "db:push": "prisma db push",
+    "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
+    "postinstall": "prisma generate",
     "test": "vitest run"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",
     "@prisma/client": "^6.3.1",
+    "@supabase/supabase-js": "^2.120.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
