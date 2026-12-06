@@ -153,8 +153,8 @@ goalsRouter.delete(
   asyncHandler(async (req, res) => {
     const existing = await prisma.userGoal.findFirst({ where: { id: req.params.id, userId: req.userId! } });
     if (!existing) throw ApiError.notFound('Tujuan tidak ditemukan');
-    await prisma.userGoal.update({ where: { id: existing.id }, data: { status: 'archived' } });
-    res.json(ok({ archived: true }, 'Tujuan diarsipkan'));
+    await prisma.userGoal.delete({ where: { id: existing.id } });
+    res.json(ok({ deleted: true }, 'Tujuan dihapus'));
   }),
 );
 

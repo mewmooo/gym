@@ -86,8 +86,8 @@ habitsRouter.delete(
   asyncHandler(async (req, res) => {
     const habit = await prisma.habit.findFirst({ where: { id: req.params.id, userId: req.userId! } });
     if (!habit) throw ApiError.notFound('Kebiasaan tidak ditemukan');
-    await prisma.habit.update({ where: { id: habit.id }, data: { isActive: false } });
-    res.json(ok({ archived: true }, 'Kebiasaan dihapus'));
+    await prisma.habit.delete({ where: { id: habit.id } });
+    res.json(ok({ deleted: true }, 'Kebiasaan dihapus'));
   }),
 );
 

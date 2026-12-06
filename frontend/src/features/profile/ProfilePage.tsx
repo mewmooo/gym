@@ -118,11 +118,11 @@ export function ProfilePage() {
 
       {/* Quick links */}
       <div className="grid grid-cols-2 gap-3">
-        <Card hover onClick={() => navigate('/progress')} className="text-center">
+        <Card hover onClick={() => navigate('/progress?tab=goals')} className="text-center">
           <AppIcon name="target" size={20} className="mx-auto mb-1.5 h-5 w-5 text-brand-400" />
           <p className="text-xs font-medium text-slate-300">{t('profile.goals')}</p>
         </Card>
-        <Card hover onClick={() => navigate('/progress')} className="text-center">
+        <Card hover onClick={() => navigate('/progress?tab=achievements')} className="text-center">
           <AppIcon name="trophy" size={20} className="mx-auto mb-1.5 h-5 w-5 text-amber-400" />
           <p className="text-xs font-medium text-slate-300">{t('progress.achievements')}</p>
         </Card>

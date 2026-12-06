@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AppIcon, type IconName } from '@/components/ui/AppIcon';
 import {
   Area,
@@ -21,6 +21,7 @@ import {
   useCreateGoal,
   useCreateHabit,
   useDeleteGoal,
+  useDeleteHabit,
   useGamification,
   useGoals,
   useHabits,
@@ -57,7 +58,10 @@ const CHART_TOOLTIP = {
 export function ProgressPage() {
   const t = useT();
   const locale = useLocale();
-  const [tab, setTab] = useState<Tab>('overview');
+  const [params, setParams] = useSearchParams();
+  const rawTab = params.get('tab');
+  const tab: Tab = (TABS.some((x) => x.value === rawTab) ? rawTab : 'overview') as Tab;
+  const setTab = (value: Tab) => setParams(value === 'overview' ? {} : { tab: value }, { replace: true });
 
   return (
     <div className="space-y-4 animate-fade-in">
@@ -450,6 +454,7 @@ function HabitsTab() {
   const { data: habits, isLoading } = useHabits();
   const logHabit = useLogHabit();
   const createHabit = useCreateHabit();
+  const deleteHabit = useDeleteHabit();
   const [addOpen, setAddOpen] = useState(false);
   const [form, setForm] = useState({ name: '', habitType: 'checklist', targetValue: 1, unit: '' });
 
@@ -487,24 +492,35 @@ function HabitsTab() {
                   )}
                 </div>
               </div>
-              <button
-                onClick={() =>
-                  logHabit.mutate({
-                    id: habit.id,
-                    value: habit.completedToday ? 0 : habit.targetValue,
-                  })
-                }
-                disabled={logHabit.isPending}
-                className={cn(
-                  'grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition-all',
-                  habit.completedToday
-                    ? 'border-brand-400 bg-brand-400 text-surface-950'
-                    : 'border-white/15 text-slate-600 hover:border-brand-400/50 hover:text-brand-400',
-                )}
-                aria-label={habit.completedToday ? t('habits.completed') : t('habits.notCompleted')}
-              >
-                <AppIcon name="check" size={18} className="h-4 w-4" />
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  onClick={() =>
+                    logHabit.mutate({
+                      id: habit.id,
+                      value: habit.completedToday ? 0 : habit.targetValue,
+                    })
+                  }
+                  disabled={logHabit.isPending}
+                  className={cn(
+                    'grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition-all',
+                    habit.completedToday
+                      ? 'border-brand-400 bg-brand-400 text-surface-950'
+                      : 'border-white/15 text-slate-600 hover:border-brand-400/50 hover:text-brand-400',
+                  )}
+                  aria-label={habit.completedToday ? t('habits.completed') : t('habits.notCompleted')}
+                >
+                  <AppIcon name="check" size={18} className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => deleteHabit.mutate(habit.id)}
+                  disabled={deleteHabit.isPending}
+                  className="grid h-11 w-9 shrink-0 place-items-center rounded-xl border border-white/10 text-slate-600 transition-colors hover:border-danger-400/40 hover:text-danger-400"
+                  aria-label={t('common.delete')}
+                  title={t('common.delete')}
+                >
+                  <AppIcon name="delete" size={16} className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           </Card>
         ))

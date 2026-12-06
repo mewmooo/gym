@@ -159,7 +159,7 @@ export function DashboardPage() {
 
       {/* ── Recovery + Nutrition (progress rings) ── */}
       <div className="grid grid-cols-2 gap-3">
-        <Card hover onClick={() => navigate('/progress')} className="flex flex-col">
+        <Card hover onClick={() => navigate('/progress?tab=recovery')} className="flex flex-col">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-slate-500">
               <AppIcon name="heartPulse" size={12} className="h-3 w-3" />
@@ -274,7 +274,7 @@ export function DashboardPage() {
                 <span className="text-[10px] font-medium text-slate-500">
                   {habitsDone}/{todayHabits.length}
                 </span>
-                <Link to="/progress" className="text-[10px] font-medium text-brand-400 hover:text-brand-300">
+                <Link to="/progress?tab=habits" className="text-[10px] font-medium text-brand-400 hover:text-brand-300">
                   {t('common.all')}
                 </Link>
               </div>
@@ -358,7 +358,7 @@ export function DashboardPage() {
 
       {/* ── Achievement highlight ── */}
       {latestAchievement && (
-        <Link to="/progress">
+        <Link to="/progress?tab=achievements">
           <Card hover glow="amber" className="flex items-center gap-3">
             <div className="relative shrink-0">
               <div className="absolute inset-0 rounded-xl bg-amber-400/25 blur-lg" />
@@ -383,7 +383,7 @@ export function DashboardPage() {
         <Button variant="secondary" onClick={() => navigate('/nutrition')} icon={<AppIcon name="forkKnife" size={16} className="h-4 w-4" />}>
           {t('dashboard.logFood')}
         </Button>
-        <Button variant="secondary" onClick={() => navigate('/progress')} icon={<AppIcon name="heartPulse" size={16} className="h-4 w-4" />}>
+        <Button variant="secondary" onClick={() => navigate('/progress?tab=recovery')} icon={<AppIcon name="heartPulse" size={16} className="h-4 w-4" />}>
           {t('recovery.checkin')}
         </Button>
       </div>

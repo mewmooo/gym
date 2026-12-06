@@ -1,5 +1,5 @@
 // FitQuest service worker — PWA offline support (PRD 3.1 / 19.2 / FR-30)
-const VERSION = 'fitquest-v1';
+const VERSION = 'fitquest-v2';
 const SHELL_CACHE = `${VERSION}-shell`;
 const DATA_CACHE = `${VERSION}-data`;
 
