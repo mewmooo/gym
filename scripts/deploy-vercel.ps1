@@ -51,7 +51,7 @@ if (-not $token) {
 
 $project = if ($v['VERCEL_PROJECT_NAME']) { $v['VERCEL_PROJECT_NAME'] } else { 'fitquest' }
 $scope = $v['VERCEL_SCOPE']
-$frontendUrl = if ($v['FRONTEND_URL']) { $v['FRONTEND_URL'] } else { "https://$project.vercel.app" }
+$frontendUrl = $v['FRONTEND_URL']
 $teamQ = if ($scope) { "slug=$([uri]::EscapeDataString($scope))" } else { '' }
 function WithTeam([string]$path) {
   if (-not $teamQ) { return $path }
@@ -122,16 +122,26 @@ function Invoke-Vercel([string]$method, [string]$path, $body) {
 
 # --- Ensure project exists ---
 $projectPath = "/v9/projects/$([uri]::EscapeDataString($project))"
-$projectExists = $true
-try { Invoke-Vercel 'GET' (WithTeam $projectPath) $null | Out-Null }
-catch { $projectExists = $false }
+$projObj = $null
+try { $projObj = Invoke-Vercel 'GET' (WithTeam $projectPath) $null }
+catch { $projObj = $null }
 
-if (-not $projectExists) {
-  $created = Invoke-Vercel 'POST' (WithTeam '/v11/projects') @{ name = $project }
-  Write-Host "Project Vercel dibuat: $($created.name)" -ForegroundColor Green
+if (-not $projObj) {
+  $projObj = Invoke-Vercel 'POST' (WithTeam '/v11/projects') @{ name = $project }
+  Write-Host "Project Vercel dibuat: $($projObj.name)" -ForegroundColor Green
 } else {
   Write-Host "Project Vercel sudah ada: $project" -ForegroundColor Cyan
 }
+
+if (-not $frontendUrl) {
+  try {
+    $domains = Invoke-Vercel 'GET' (WithTeam "/v9/projects/$($projObj.id)/domains") $null
+    $dom = ($domains.domains | Where-Object { $_.verified } | Select-Object -First 1)
+    if ($dom) { $frontendUrl = "https://$($dom.name)" }
+  } catch { }
+  if (-not $frontendUrl) { $frontendUrl = "https://$project.vercel.app" }
+}
+Write-Host "FRONTEND_URL: $frontendUrl" -ForegroundColor Cyan
 
 # --- Upsert env vars (Production) ---
 Write-Host "==> Set Environment Variables (Production)..." -ForegroundColor Cyan
@@ -143,22 +153,32 @@ Write-Host ("    {0} variabel diset." -f $envVars.Count) -ForegroundColor Green
 
 # --- Link + deploy via CLI (uploads source, builds on Vercel) ---
 Push-Location $repoRoot
+# Native CLIs (vercel/npx) write progress to stderr; don't let that become a
+# terminating error. We verify success via the Vercel API below instead.
+$ErrorActionPreference = 'Continue'
 try {
   $scopeArgs = @()
   if ($scope) { $scopeArgs = @('--scope', $scope) }
 
   Write-Host "==> Link project..." -ForegroundColor Cyan
-  npx --yes vercel link --yes --project $project --token $token @scopeArgs
+  npx --silent --yes vercel link --yes --project $project --token $token @scopeArgs
   if ($LASTEXITCODE -ne 0) { throw 'vercel link gagal' }
 
   Write-Host "==> Deploy production..." -ForegroundColor Cyan
-  $deployOut = npx --yes vercel deploy --prod --yes --token $token @scopeArgs 2>&1
-  $deployOut | ForEach-Object { $_ -replace 'postgres(ql)?://[^ @]+@','postgresql://***@' }
-  if ($LASTEXITCODE -ne 0) { throw 'vercel deploy gagal' }
+  $deployOut = npx --silent --yes vercel deploy --prod --yes --token $token @scopeArgs 2>&1
+  $deployOut | ForEach-Object {
+    $_ -replace 'postgres(ql)?://[^ @]+@','postgresql://***@' -replace 'vcp_[A-Za-z0-9]+','vcp_***'
+  }
 
-  $url = ($deployOut | Select-String -Pattern 'https://[a-zA-Z0-9\.\-]+\.vercel\.app' | Select-Object -Last 1).Matches.Value
-  if ($url) { Write-Host "Deployment URL: $url" -ForegroundColor Green }
+  $deps = Invoke-Vercel 'GET' (WithTeam "/v6/deployments?projectId=$($projObj.id)&limit=1") $null
+  $latest = $deps.deployments[0]
+  Write-Host ("Deployment state: " + $latest.state) -ForegroundColor Cyan
+  if ($latest.state -ne 'READY') {
+    throw "vercel deploy gagal (state=$($latest.state)); buka Inspect URL untuk log"
+  }
+  Write-Host ("Deployment URL: https://" + $latest.url) -ForegroundColor Green
 }
 finally { Pop-Location }
 
-Write-Host "Selesai. Cek https://$project.vercel.app/api/v1/health" -ForegroundColor Green
+Write-Host "Selesai. Production: $frontendUrl" -ForegroundColor Green
+Write-Host "Cek: $frontendUrl/api/v1/health" -ForegroundColor Green
