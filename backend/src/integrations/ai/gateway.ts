@@ -1,12 +1,8 @@
 import { env, isAiConfigured } from '../../config/env.js';
 import { ApiError } from '../../lib/errors.js';
+import { buildChatBody, type ChatContent, type ChatMessage, type ChatRole } from './request.js';
 
-export type ChatRole = 'system' | 'user' | 'assistant';
-
-export interface ChatMessage {
-  role: ChatRole;
-  content: string | Array<{ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }>;
-}
+export type { ChatContent, ChatMessage, ChatRole };
 
 export interface AiCallOptions {
   messages: ChatMessage[];
@@ -51,13 +47,15 @@ export async function aiChat(opts: AiCallOptions): Promise<AiResult> {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${env.AI_API_KEY}`,
       },
-      body: JSON.stringify({
-        model,
-        messages: opts.messages,
-        temperature: opts.temperature ?? 0.6,
-        max_tokens: opts.maxTokens ?? env.AI_MAX_TOKENS,
-        ...(opts.jsonMode ? { response_format: { type: 'json_object' } } : {}),
-      }),
+      body: JSON.stringify(
+        buildChatBody({
+          messages: opts.messages,
+          model,
+          temperature: opts.temperature ?? 0.6,
+          maxTokens: opts.maxTokens ?? env.AI_MAX_TOKENS,
+          jsonMode: opts.jsonMode,
+        }),
+      ),
       signal: controller.signal,
     });
 
