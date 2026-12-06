@@ -9,9 +9,8 @@ import { validate } from '../../middleware/validate.js';
 import { idempotency } from '../../middleware/idempotency.js';
 import { asyncHandler } from '../../middleware/error-handler.js';
 import { aiLimiter } from '../../middleware/rate-limit.js';
-import { storeImage, toDataUrl } from '../../integrations/storage/local.js';
+import { createSignedUpload, readImage, storageMode, storeImage, toDataUrl } from '../../integrations/storage/index.js';
 import { analyzeFoodImage, buildClarificationPrompt } from '../../integrations/ai/food-vision.js';
-import { isAiConfigured } from '../../config/env.js';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -21,17 +20,47 @@ const upload = multer({
 export const scannerRouter = Router();
 scannerRouter.use(authenticate);
 
+scannerRouter.get('/upload-mode', (_req, res) => {
+  res.json(ok({ mode: storageMode() }));
+});
+
+scannerRouter.post(
+  '/upload-url',
+  validate(
+    z.object({
+      filename: z.string().min(1).max(255),
+      contentType: z.string(),
+      size: z.number().int().positive(),
+    }),
+  ),
+  asyncHandler(async (req, res) => {
+    const meta = req.body as { filename: string; contentType: string; size: number };
+    const stored = await createSignedUpload(meta, req.userId!);
+
+    const record = await prisma.foodScanRecord.create({
+      data: { userId: req.userId!, imageKey: stored.key, imageUrl: stored.publicUrl, status: 'pending' },
+    });
+
+    res.status(201).json(
+      ok(
+        {
+          scanId: record.id,
+          path: stored.path,
+          signedUrl: stored.signedUrl,
+          token: stored.token,
+          publicUrl: stored.publicUrl,
+        },
+        'URL upload dibuat',
+      ),
+    );
+  }),
+);
+
 scannerRouter.post(
   '/upload',
   aiLimiter,
   upload.single('image'),
   asyncHandler(async (req, res) => {
-    if (!isAiConfigured()) {
-      throw new ApiError(
-        'AI_UNAVAILABLE',
-        'Food Scanner membutuhkan layanan AI. Anda masih dapat mencatat makanan secara manual.',
-      );
-    }
     const file = req.file;
     if (!file) throw ApiError.validation('File gambar wajib diunggah pada field "image"');
 
@@ -61,14 +90,9 @@ scannerRouter.post(
     if (!record) throw ApiError.notFound('Data scan tidak ditemukan');
     if (!record.imageKey) throw ApiError.validation('Gambar tidak tersedia untuk scan ini');
 
-    // Re-read the stored file to build the data URL for the vision model.
-    const fs = await import('node:fs/promises');
-    const path = await import('node:path');
-    const { env } = await import('../../config/env.js');
-    const relative = record.imageKey.replace(/^food-scans\//, '');
-    const absolute = path.resolve(env.STORAGE_LOCAL_DIR, 'food-scans', relative);
-    const buffer = await fs.readFile(absolute);
-    const dataUrl = toDataUrl(buffer, buffer.length > 0 ? 'image/jpeg' : 'image/jpeg');
+    // Read the stored object through the configured storage driver.
+    const buffer = await readImage(record.imageKey);
+    const dataUrl = toDataUrl(buffer, 'image/jpeg');
 
     const result = await analyzeFoodImage(dataUrl, clarification);
 
