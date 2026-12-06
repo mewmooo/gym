@@ -1,0 +1,168 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-surface-950 font-sans text-slate-100 antialiased;
+    background-image: radial-gradient(at 12% 0%, rgba(0, 229, 255, 0.08) 0px, transparent 48%),
+      radial-gradient(at 88% 4%, rgba(139, 92, 246, 0.08) 0px, transparent 44%);
+    background-attachment: fixed;
+    min-height: 100dvh;
+    /* Inter at 15px is the comfortable readability floor for dense dashboards */
+    font-size: 15px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.13) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.13);
+    border-radius: 999px;
+  }
+
+  input,
+  textarea,
+  select {
+    @apply outline-none;
+  }
+
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  /* Visible keyboard focus (WCAG 2.4.7) */
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-400/80 ring-offset-2 ring-offset-surface-950;
+  }
+
+  /* Respect user motion preference */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .card {
+    @apply relative rounded-2xl border border-white/[0.07] bg-surface-900/75 shadow-card backdrop-blur-md;
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.032) 0%, rgba(255, 255, 255, 0) 42%);
+  }
+
+  .card-hover {
+    @apply transition-all duration-200 ease-out-expo hover:-translate-y-0.5 hover:border-white/[0.15] hover:shadow-card-hover;
+  }
+
+  .card-accent {
+    @apply overflow-hidden;
+  }
+
+  .card-accent::before {
+    content: '';
+    @apply absolute inset-x-0 top-0 h-px;
+    background: linear-gradient(90deg, transparent, rgba(0, 229, 255, 0.45), rgba(167, 139, 250, 0.45), transparent);
+  }
+
+  /* 44px minimum touch target on all buttons */
+  .btn {
+    @apply inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-all duration-150 ease-out-expo disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  .btn-primary {
+    @apply btn bg-gradient-to-b from-brand-400 to-brand-500 text-surface-950 shadow-glow hover:from-brand-300 hover:to-brand-400 active:scale-[0.98];
+  }
+
+  .btn-accent {
+    @apply btn bg-gradient-to-b from-accent-400 to-accent-500 text-white shadow-glow-accent hover:to-accent-400 active:scale-[0.98];
+  }
+
+  .btn-secondary {
+    @apply btn border border-white/[0.1] bg-white/[0.04] text-slate-200 hover:border-white/[0.2] hover:bg-white/[0.08] active:scale-[0.98];
+  }
+
+  .btn-ghost {
+    @apply btn min-h-[40px] text-slate-400 hover:bg-white/[0.06] hover:text-slate-100;
+  }
+
+  .btn-danger {
+    @apply btn bg-danger-500/90 text-white hover:bg-danger-500 active:scale-[0.98];
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-white/[0.09] bg-surface-850/70 px-3.5 py-2.5 text-sm text-slate-100 transition-all placeholder:text-slate-600 focus:border-brand-400/60 focus:bg-surface-850 focus:shadow-[0_0_0_3px_rgba(0,229,255,0.10)];
+  }
+
+  .label {
+    @apply mb-1.5 block text-2xs font-semibold uppercase tracking-wider text-slate-400;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.09] bg-white/[0.04] px-2.5 py-1 text-2xs font-medium text-slate-300;
+  }
+
+  .skeleton {
+    @apply animate-pulse rounded-lg bg-white/[0.055];
+  }
+
+  .section-title {
+    @apply font-display text-lg font-bold uppercase tracking-wide text-white;
+  }
+
+  .glow-dot {
+    @apply inline-block h-1.5 w-1.5 rounded-full bg-brand-400;
+    box-shadow: 0 0 8px 1px rgba(0, 229, 255, 0.8);
+  }
+}
+
+@layer utilities {
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .safe-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .text-gradient {
+    @apply bg-gradient-to-r from-brand-300 via-brand-400 to-accent-400 bg-clip-text text-transparent;
+  }
+
+  /* Numeric display — Barlow Condensed reads best for big stats */
+  .num {
+    @apply font-display font-bold tracking-tight;
+    font-variant-numeric: tabular-nums;
+  }
+}

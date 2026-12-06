@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
+
+uploads/
+.vercel/
+.superpowers/
+*.log
+.DS_Store

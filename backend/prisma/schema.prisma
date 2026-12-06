@@ -1,0 +1,895 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── AUTH & PROFILE ───────────────────────────
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String?
+  googleId     String?   @unique
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  profile           UserProfile?
+  preferences       UserPreferences?
+  consents          UserConsent[]
+  integrations      UserIntegration[]
+  focuses           UserFitnessFocus[]
+  goals             UserGoal[]
+  programs          WorkoutProgram[]
+  sessions          WorkoutSession[]
+  personalRecords   PersonalRecord[]
+  foodFavorites     FoodFavorite[]
+  nutritionLogs     NutritionLog[]
+  nutritionTargets  NutritionTarget[]
+  foodScans         FoodScanRecord[]
+  recoveryLogs      RecoveryLog[]
+  checkins          ReadinessCheckin[]
+  complaints        PhysicalComplaint[]
+  safetyAlerts      SafetyAlert[]
+  conversations     AiConversation[]
+  memories          AiMemory[]
+  recommendations   AiRecommendation[]
+  userAchievements  UserAchievement[]
+  xpTransactions    XpTransaction[]
+  level             UserLevel?
+  habits            Habit[]
+  notifications     Notification[]
+  notificationPrefs NotificationPreference[]
+  aiMessages        AiMessage[]
+  changeLogs        DataChangeLog[]
+  bodyMeasurements  BodyMeasurement[]
+  wearableData      WearableData[]
+  syncOperations    SyncOperation[]
+  idempotencyKeys   ApiIdempotencyKey[]
+  returnPlans       ReturnPlan[]
+  avatar            AvatarCustomization?
+
+  @@map("users")
+}
+
+model UserProfile {
+  userId             String    @id
+  name               String
+  birthDate          DateTime?
+  heightCm           Float?
+  weightKg           Float?
+  biologicalSex      String?
+  activityLevel      String    @default("moderate")
+  experience         String    @default("beginner")
+  weeklyDays         Int       @default(3)
+  sessionMinutes     Int       @default(60)
+  equipment          String[]  @default([])
+  trainingPrefs      String[]  @default([])
+  nutritionPrefs     String[]  @default([])
+  onboardingComplete Boolean   @default(false)
+  onboardingData     Json?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model UserPreferences {
+  userId          String   @id
+  locale          String   @default("id")
+  units           String   @default("metric")
+  timezone        String   @default("Asia/Jakarta")
+  nutritionDetail String   @default("full")
+  aiDataUsage     Boolean  @default(true)
+  aiProactivity   String   @default("balanced")
+  theme           String   @default("dark")
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+model AvatarCustomization {
+  userId         String   @id
+  bodyType       String   @default("neutral")
+  skinTone       String   @default("medium")
+  hairStyle      String   @default("short")
+  hairColor      String   @default("black")
+  equippedOutfit String   @default("casual")
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("avatar_customizations")
+}
+
+model UserConsent {
+  id          String    @id @default(uuid())
+  userId      String
+  consentType String
+  grantedAt   DateTime  @default(now())
+  revokedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_consents")
+}
+
+model UserIntegration {
+  id          String    @id @default(uuid())
+  userId      String
+  provider    String
+  permissions String[]
+  connectedAt DateTime  @default(now())
+  revokedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider])
+  @@map("user_integrations")
+}
+
+// ─────────────────────── FOCUS & GOALS ───────────────────────
+
+model FitnessFocus {
+  id          String @id @default(uuid())
+  slug        String @unique
+  name        String
+  description String
+  icon        String @default("dumbbell")
+
+  userFocuses UserFitnessFocus[]
+  programs    WorkoutProgram[]
+
+  @@map("fitness_focuses")
+}
+
+model UserFitnessFocus {
+  id        String    @id @default(uuid())
+  userId    String
+  focusId   String
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+  isActive  Boolean   @default(true)
+
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  focus FitnessFocus @relation(fields: [focusId], references: [id])
+
+  @@index([userId, isActive])
+  @@map("user_fitness_focuses")
+}
+
+model UserGoal {
+  id           String    @id @default(uuid())
+  userId       String
+  title        String
+  description  String?
+  goalType     String    @default("primary") // primary | supporting
+  metric       String    @default("custom")
+  targetValue  Float?
+  currentValue Float     @default(0)
+  unit         String?
+  periodStart  DateTime?
+  periodEnd    DateTime?
+  status       String    @default("active") // active | achieved | paused | archived
+  aiEvaluation Json?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  progress GoalProgress[]
+
+  @@index([userId, status])
+  @@map("user_goals")
+}
+
+model GoalProgress {
+  id           String   @id @default(uuid())
+  goalId       String
+  currentValue Float
+  recordedAt   DateTime @default(now())
+  note         String?
+
+  goal UserGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, recordedAt])
+  @@map("goal_progress")
+}
+
+// ─────────────────────────── WORKOUT ───────────────────────────
+
+model Exercise {
+  id           String  @id @default(uuid())
+  slug         String  @unique
+  name         String
+  category     String // strength | cardio | mobility
+  muscleGroup  String?
+  equipment    String?
+  isCompound   Boolean @default(false)
+  instructions String?
+  metValue     Float?
+
+  workoutExercises WorkoutExercise[]
+  sessionExercises WorkoutSessionExercise[]
+  personalRecords  PersonalRecord[]
+
+  @@map("exercises")
+}
+
+model WorkoutProgram {
+  id          String    @id @default(uuid())
+  userId      String
+  focusId     String?
+  name        String
+  goalSummary String?
+  status      String    @default("active") // draft | active | archived
+  aiMeta      Json?
+  createdAt   DateTime  @default(now())
+  archivedAt  DateTime?
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  focus    FitnessFocus?    @relation(fields: [focusId], references: [id])
+  days     WorkoutDay[]
+  sessions WorkoutSession[]
+
+  @@index([userId, status])
+  @@map("workout_programs")
+}
+
+model WorkoutDay {
+  id        String  @id @default(uuid())
+  programId String
+  dayNumber Int
+  label     String
+  weekday   Int? // 0=Sunday
+  isRestDay Boolean @default(false)
+
+  program   WorkoutProgram    @relation(fields: [programId], references: [id], onDelete: Cascade)
+  exercises WorkoutExercise[]
+
+  @@index([programId])
+  @@map("workout_days")
+}
+
+model WorkoutExercise {
+  id           String  @id @default(uuid())
+  workoutDayId String
+  exerciseId   String
+  position     Int
+  targetSets   Int     @default(3)
+  targetReps   String  @default("8-12")
+  targetLoad   Float?
+  restSeconds  Int     @default(90)
+  notes        String?
+
+  workoutDay WorkoutDay @relation(fields: [workoutDayId], references: [id], onDelete: Cascade)
+  exercise   Exercise   @relation(fields: [exerciseId], references: [id])
+
+  @@index([workoutDayId])
+  @@map("workout_exercises")
+}
+
+model WorkoutSession {
+  id            String    @id @default(uuid())
+  userId        String
+  programId     String?
+  workoutDayId  String?
+  name          String
+  status        String    @default("ACTIVE") // NOT_STARTED | ACTIVE | PAUSED | COMPLETED | ABANDONED
+  isFreeWorkout Boolean   @default(false)
+  startedAt     DateTime  @default(now())
+  finishedAt    DateTime?
+  notes         String?
+  aiEvaluation  Json?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user       User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program    WorkoutProgram?          @relation(fields: [programId], references: [id])
+  exercises  WorkoutSessionExercise[]
+  changeLogs WorkoutChangeLog[]
+
+  @@index([userId, startedAt])
+  @@map("workout_sessions")
+}
+
+model WorkoutSessionExercise {
+  id         String  @id @default(uuid())
+  sessionId  String
+  exerciseId String
+  position   Int
+  notes      String?
+  targetSets Int?
+  targetReps String?
+
+  session  WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exercise Exercise       @relation(fields: [exerciseId], references: [id])
+  sets     WorkoutSet[]
+
+  @@index([sessionId])
+  @@map("workout_session_exercises")
+}
+
+model WorkoutSet {
+  id                String   @id @default(uuid())
+  sessionExerciseId String
+  setNumber         Int
+  reps              Int?
+  loadKg            Float?
+  durationSeconds   Int?
+  distanceMeters    Float?
+  rpe               Float?
+  completed         Boolean  @default(true)
+  notes             String?
+  createdAt         DateTime @default(now())
+
+  sessionExercise WorkoutSessionExercise @relation(fields: [sessionExerciseId], references: [id], onDelete: Cascade)
+
+  @@index([sessionExerciseId])
+  @@map("workout_sets")
+}
+
+model PersonalRecord {
+  id         String   @id @default(uuid())
+  userId     String
+  exerciseId String
+  recordType String // max_load | max_reps | max_volume | max_distance | best_duration | best_pace
+  value      Float
+  achievedAt DateTime @default(now())
+  sessionId  String?
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise Exercise @relation(fields: [exerciseId], references: [id])
+
+  @@unique([userId, exerciseId, recordType])
+  @@index([userId])
+  @@map("personal_records")
+}
+
+model WorkoutChangeLog {
+  id         String   @id @default(uuid())
+  sessionId  String
+  changedBy  String
+  changeData Json
+  createdAt  DateTime @default(now())
+
+  session WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("workout_change_logs")
+}
+
+// ─────────────────────────── NUTRITION ───────────────────────────
+
+model FoodItem {
+  id           String  @id @default(uuid())
+  name         String
+  nameEn       String?
+  category     String?
+  servingLabel String  @default("1 porsi")
+  servingGrams Float?
+  calories     Float
+  protein      Float
+  carbs        Float
+  fat          Float
+  fiber        Float?
+  sugar        Float?
+  sodium       Float?
+  isIndonesian Boolean @default(false)
+  source       String  @default("manual")
+  createdBy    String?
+
+  logItems  NutritionLogItem[]
+  favorites FoodFavorite[]
+
+  @@index([name])
+  @@map("food_items")
+}
+
+model FoodFavorite {
+  id         String   @id @default(uuid())
+  userId     String
+  foodItemId String
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  foodItem FoodItem @relation(fields: [foodItemId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, foodItemId])
+  @@map("food_favorites")
+}
+
+model NutritionLog {
+  id        String   @id @default(uuid())
+  userId    String
+  loggedAt  DateTime @default(now())
+  logDate   DateTime @db.Date
+  mealType  String   @default("lunch")
+  notes     String?
+  source    String   @default("manual") // manual | scanner | favorite
+  createdAt DateTime @default(now())
+
+  user  User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items NutritionLogItem[]
+
+  @@index([userId, logDate])
+  @@map("nutrition_logs")
+}
+
+model NutritionLogItem {
+  id             String  @id @default(uuid())
+  nutritionLogId String
+  foodItemId     String?
+  name           String
+  quantity       Float   @default(1)
+  servingLabel   String  @default("1 porsi")
+  calories       Float
+  protein        Float
+  carbs          Float
+  fat            Float
+  confidence     Float?
+
+  nutritionLog NutritionLog @relation(fields: [nutritionLogId], references: [id], onDelete: Cascade)
+  foodItem     FoodItem?    @relation(fields: [foodItemId], references: [id])
+
+  @@index([nutritionLogId])
+  @@map("nutrition_log_items")
+}
+
+model NutritionTarget {
+  id             String   @id @default(uuid())
+  userId         String
+  calories       Float
+  protein        Float
+  carbs          Float
+  fat            Float
+  effectiveAt    DateTime @default(now())
+  isActive       Boolean  @default(true)
+  aiReasoning    Json?
+  approvedByUser Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isActive])
+  @@map("nutrition_targets")
+}
+
+model FoodScanRecord {
+  id         String   @id @default(uuid())
+  userId     String
+  imageKey   String?
+  imageUrl   String?
+  status     String   @default("pending") // pending | analyzed | confirmed | failed
+  confidence String   @default("low")
+  resultData Json?
+  createdAt  DateTime @default(now())
+
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items FoodScanItem[]
+
+  @@index([userId, createdAt])
+  @@map("food_scan_records")
+}
+
+model FoodScanItem {
+  id         String  @id @default(uuid())
+  scanId     String
+  name       String
+  portion    String?
+  quantity   Float   @default(1)
+  calories   Float
+  protein    Float
+  carbs      Float
+  fat        Float
+  confidence String  @default("low")
+
+  scan FoodScanRecord @relation(fields: [scanId], references: [id], onDelete: Cascade)
+
+  @@index([scanId])
+  @@map("food_scan_items")
+}
+
+// ─────────────────────── RECOVERY & SAFETY ───────────────────────
+
+model RecoveryLog {
+  id             String   @id @default(uuid())
+  userId         String
+  score          Int
+  readiness      String
+  factors        Json
+  recommendation String?
+  recordedAt     DateTime @default(now())
+  dataQuality    String   @default("partial")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, recordedAt])
+  @@map("recovery_logs")
+}
+
+model ReadinessCheckin {
+  id           String   @id @default(uuid())
+  userId       String
+  answers      Json
+  fatigue      Int?
+  sleepQuality Int?
+  soreness     Int?
+  motivation   Int?
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("readiness_checkins")
+}
+
+model PhysicalComplaint {
+  id          String   @id @default(uuid())
+  userId      String
+  bodyArea    String
+  description String
+  severity    String   @default("mild")
+  context     String?
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("physical_complaints")
+}
+
+model SafetyAlert {
+  id             String   @id @default(uuid())
+  userId         String
+  severity       String   @default("info") // info | caution | urgent
+  title          String
+  recommendation String
+  reasoning      Json?
+  status         String   @default("open") // open | acknowledged | resolved
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("safety_alerts")
+}
+
+// ─────────────────────────── AI COACH ───────────────────────────
+
+model AiConversation {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String   @default("Percakapan Baru")
+  status    String   @default("active") // active | archived
+  isPinned  Boolean  @default(false)
+  topic     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages AiMessage[]
+
+  @@index([userId, status])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id             String   @id @default(uuid())
+  conversationId String
+  userId         String
+  role           String // user | assistant | system
+  content        String
+  cards          Json?
+  metadata       Json?
+  createdAt      DateTime @default(now())
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("ai_messages")
+}
+
+model AiMemory {
+  id         String   @id @default(uuid())
+  userId     String
+  category   String
+  memoryData Json
+  importance Int      @default(1)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, category])
+  @@map("ai_memories")
+}
+
+model AiRecommendation {
+  id                 String   @id @default(uuid())
+  userId             String
+  type               String
+  recommendationData Json
+  confidence         String   @default("medium")
+  requiresApproval   Boolean  @default(false)
+  status             String   @default("pending") // pending | accepted | rejected | expired
+  feedback           String?
+  createdAt          DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("ai_recommendations")
+}
+
+// ─────────────────────────── GAMIFICATION ───────────────────────────
+
+model Achievement {
+  id          String  @id @default(uuid())
+  slug        String  @unique
+  name        String
+  description String
+  category    String  @default("general")
+  difficulty  String  @default("easy") // easy | medium | hard | rare
+  xpReward    Int     @default(50)
+  icon        String  @default("trophy")
+  isDynamic   Boolean @default(false)
+  criteria    Json?
+
+  userAchievements UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            String    @id @default(uuid())
+  userId        String
+  achievementId String
+  progress      Float     @default(0)
+  target        Float     @default(1)
+  unlockedAt    DateTime?
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+  @@map("user_achievements")
+}
+
+model XpTransaction {
+  id         String   @id @default(uuid())
+  userId     String
+  amount     Int
+  sourceType String
+  sourceId   String?
+  note       String?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sourceType, sourceId])
+  @@index([userId, createdAt])
+  @@map("xp_transactions")
+}
+
+model UserLevel {
+  userId       String   @id
+  totalXp      Int      @default(0)
+  currentLevel Int      @default(1)
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_levels")
+}
+
+// ─────────────────────── HABITS & NOTIFICATIONS ───────────────────────
+
+model Habit {
+  id           String   @id @default(uuid())
+  userId       String
+  name         String
+  habitType    String   @default("checklist") // checklist | quantity | duration
+  targetValue  Float    @default(1)
+  unit         String?
+  scheduleDays Int[]    @default([0, 1, 2, 3, 4, 5, 6])
+  icon         String   @default("check")
+  color        String   @default("emerald")
+  streakCount  Int      @default(0)
+  bestStreak   Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdBy    String   @default("user") // user | ai | template
+  createdAt    DateTime @default(now())
+
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logs HabitLog[]
+
+  @@index([userId, isActive])
+  @@map("habits")
+}
+
+model HabitLog {
+  id          String   @id @default(uuid())
+  habitId     String
+  value       Float    @default(1)
+  logDate     DateTime @db.Date
+  completed   Boolean  @default(true)
+  completedAt DateTime @default(now())
+
+  habit Habit @relation(fields: [habitId], references: [id], onDelete: Cascade)
+
+  @@unique([habitId, logDate])
+  @@map("habit_logs")
+}
+
+model Notification {
+  id          String    @id @default(uuid())
+  userId      String
+  type        String
+  title       String
+  content     String
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  readAt      DateTime?
+  status      String    @default("pending")
+  metadata    Json?
+  createdAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id        String  @id @default(uuid())
+  userId    String
+  category  String
+  enabled   Boolean @default(true)
+  timeOfDay String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category])
+  @@map("notification_preferences")
+}
+
+model DataChangeLog {
+  id         String   @id @default(uuid())
+  userId     String
+  entityType String
+  entityId   String
+  action     String
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("data_change_logs")
+}
+
+// ─────────────── BODY PROGRESS (PRD 16.4) ───────────────
+
+model BodyMeasurement {
+  id           String   @id @default(uuid())
+  userId       String
+  measuredAt   DateTime @default(now())
+  weightKg     Float?
+  bodyFatPct   Float?
+  muscleMassKg Float?
+  waistCm      Float?
+  chestCm      Float?
+  armCm        Float?
+  thighCm      Float?
+  hipCm        Float?
+  photoKey     String?
+  photoUrl     String?
+  notes        String?
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, measuredAt])
+  @@map("body_measurements")
+}
+
+// ─────────────── WEARABLE PREP (PRD 10.4 / FR-26) ───────────────
+
+model WearableData {
+  id             String   @id @default(uuid())
+  userId         String
+  provider       String // apple_health | health_connect | garmin | fitbit
+  recordedFor    DateTime @db.Date
+  sleepMinutes   Int?
+  restingHr      Int?
+  hrv            Float?
+  steps          Int?
+  activeCalories Float?
+  rawData        Json?
+  syncedAt       DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider, recordedFor])
+  @@index([userId, recordedFor])
+  @@map("wearable_data")
+}
+
+// ─────────────── SYNC / OFFLINE (PRD 13) ───────────────
+
+model SyncOperation {
+  id             String   @id @default(uuid())
+  userId         String
+  idempotencyKey String   @unique
+  entityType     String
+  action         String
+  payload        Json
+  status         String   @default("applied") // applied | conflict | rejected
+  conflictData   Json?
+  appliedAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, appliedAt])
+  @@map("sync_operations")
+}
+
+// ─────────────── RETURN TO TRAINING (PRD 12) ───────────────
+
+model ReturnPlan {
+  id          String   @id @default(uuid())
+  userId      String
+  breakDays   Int
+  status      String   @default("proposed") // proposed | accepted | rejected | completed
+  checkinData Json?
+  planData    Json
+  confidence  String   @default("medium")
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@map("return_plans")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+// ─────────────── API IDEMPOTENCY (Handoff §6 / TR-04) ───────────────
+
+model ApiIdempotencyKey {
+  id          String   @id @default(uuid())
+  userId      String
+  key         String
+  method      String
+  path        String
+  requestHash String
+  statusCode  Int      @default(0) // 0 = reserved, still processing
+  response    Json
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([createdAt])
+  @@map("api_idempotency_keys")
+}

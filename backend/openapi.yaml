@@ -1,0 +1,507 @@
+openapi: 3.1.0
+info:
+  title: FitQuest API
+  version: 0.1.0-core
+  description: |
+    Kontrak inti FitQuest (Agent Handoff §6). Spesifikasi ini mencakup alur
+    autentikasi, Live Workout, Nutrition, dan Food Scanner. Endpoint lain
+    menyusul; lihat `docs/HANDOFF_COMPLIANCE.md` untuk status lengkap.
+
+    Konvensi:
+    - Base path `/api/v1`, JSON, waktu UTC ISO-8601.
+    - Semua respons sukses: `{ "success": true, "data": ..., "message": "..." }`.
+    - Semua respons gagal: `{ "success": false, "error": { "code", "message", "request_id", "details?" } }`.
+    - Operasi mutasi menerima header `Idempotency-Key` (8–120 karakter). Replay
+      dengan key dan body yang sama mengembalikan respons pertama; body berbeda
+      menghasilkan `409 SYNC_CONFLICT`.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local development
+tags:
+  - name: Health
+  - name: Auth
+  - name: Workouts
+  - name: Nutrition
+  - name: Scanner
+security:
+  - cookieAuth: []
+paths:
+  /health:
+    get:
+      tags: [Health]
+      security: []
+      summary: Health check
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, const: true }
+                  data:
+                    type: object
+                    properties:
+                      status: { type: string, example: ok }
+                      time: { type: string, format: date-time }
+  /auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Login email/password (sets httpOnly cookies)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          user:
+                            type: object
+                            properties:
+                              id: { type: string, format: uuid }
+                              email: { type: string, format: email }
+                              name: { type: string }
+                          onboardingComplete: { type: boolean }
+                          accessToken: { type: string }
+                          refreshToken: { type: string }
+                          expiresIn: { type: integer }
+        '401':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Error'
+  /workouts/today:
+    get:
+      tags: [Workouts]
+      summary: Today's plan and any in-progress session
+      responses:
+        '200':
+          description: Today view
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          program: { oneOf: [{ $ref: '#/components/schemas/Program' }, { type: 'null' }] }
+                          today: { oneOf: [{ $ref: '#/components/schemas/WorkoutDay' }, { type: 'null' }] }
+                          inProgress: { oneOf: [{ $ref: '#/components/schemas/Session' }, { type: 'null' }] }
+        '401':
+          $ref: '#/components/responses/Error'
+  /workouts/sessions:
+    post:
+      tags: [Workouts]
+      summary: Start (or resume) a workout session
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, default: Free Workout }
+                workoutDayId: { type: string, format: uuid, nullable: true }
+                exercises:
+                  type: array
+                  items:
+                    type: object
+                    required: [exerciseId]
+                    properties:
+                      exerciseId: { type: string, format: uuid }
+                      sets:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            reps: { type: integer, minimum: 1 }
+                            loadKg: { type: number, minimum: 0 }
+      responses:
+        '200':
+          description: Session (new or reused)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Session'
+        '401':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /session-exercises/{id}/sets:
+    post:
+      tags: [Workouts]
+      summary: Log one set
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                setNumber: { type: integer, minimum: 1 }
+                reps: { type: integer, minimum: 0 }
+                loadKg: { type: number, minimum: 0 }
+                durationSeconds: { type: integer, minimum: 0 }
+                rpe: { type: number, minimum: 1, maximum: 10 }
+                notes: { type: string }
+      responses:
+        '201':
+          description: Set stored
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Set'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+  /sessions/{id}/finish:
+    post:
+      tags: [Workouts]
+      summary: Finish or abandon a session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notes: { type: string }
+                abandon: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Summary
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          sessionId: { type: string, format: uuid }
+                          status: { type: string, enum: [COMPLETED, ABANDONED] }
+                          durationMinutes: { type: integer }
+                          totalVolume: { type: number }
+                          totalSets: { type: integer }
+                          unlockedAchievements:
+                            type: array
+                            items: { type: object }
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /nutrition/journal:
+    get:
+      tags: [Nutrition]
+      summary: Journal for a calendar day (app timezone)
+      parameters:
+        - name: date
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Journal
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          date: { type: string, format: date }
+                          logs:
+                            type: array
+                            items: { $ref: '#/components/schemas/NutritionLog' }
+                          totals: { $ref: '#/components/schemas/Macros' }
+                          target: { oneOf: [{ $ref: '#/components/schemas/Macros' }, { type: 'null' }] }
+  /nutrition/logs:
+    post:
+      tags: [Nutrition]
+      summary: Log food manually
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                mealType: { type: string, enum: [breakfast, lunch, dinner, snack], default: lunch }
+                date: { type: string, format: date }
+                source: { type: string, enum: [manual, scanner, favorite], default: manual }
+                notes: { type: string }
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [name, calories]
+                    properties:
+                      foodItemId: { type: string, format: uuid }
+                      name: { type: string, minLength: 1 }
+                      quantity: { type: number, minimum: 0.1, default: 1 }
+                      servingLabel: { type: string, default: 1 porsi }
+                      calories: { type: number, minimum: 0 }
+                      protein: { type: number, minimum: 0, default: 0 }
+                      carbs: { type: number, minimum: 0, default: 0 }
+                      fat: { type: number, minimum: 0, default: 0 }
+      responses:
+        '201':
+          description: Log created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          log: { $ref: '#/components/schemas/NutritionLog' }
+                          unlockedAchievements:
+                            type: array
+                            items: { type: object }
+        '401':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+  /nutrition/scanner/confirm:
+    post:
+      tags: [Scanner]
+      summary: Confirm an analyzed scan into the journal
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scanId, items]
+              properties:
+                scanId: { type: string, format: uuid }
+                mealType: { type: string, enum: [breakfast, lunch, dinner, snack], default: lunch }
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [name, calories]
+                    properties:
+                      name: { type: string }
+                      quantity: { type: number, minimum: 0.1, default: 1 }
+                      servingLabel: { type: string, default: 1 porsi }
+                      calories: { type: number, minimum: 0 }
+                      protein: { type: number, minimum: 0, default: 0 }
+                      carbs: { type: number, minimum: 0, default: 0 }
+                      fat: { type: number, minimum: 0, default: 0 }
+                      confidence: { type: number, minimum: 0, maximum: 1 }
+      responses:
+        '200':
+          description: Confirmed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data: { type: object }
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: access_token
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Kunci unik 8–120 karakter untuk operasi mutasi. Replay mengembalikan respons pertama.
+      schema: { type: string, minLength: 8, maxLength: 120 }
+  responses:
+    Error:
+      description: Error envelope (§6)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  schemas:
+    Success:
+      type: object
+      properties:
+        success: { type: boolean, const: true }
+        data: {}
+        message: { type: string }
+    ErrorEnvelope:
+      type: object
+      properties:
+        success: { type: boolean, const: false }
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code:
+              type: string
+              enum:
+                [AUTH_ERROR, VALIDATION_ERROR, NOT_FOUND, FORBIDDEN, RATE_LIMITED,
+                 AI_UNAVAILABLE, AI_INVALID_OUTPUT, STORAGE_ERROR, SYNC_CONFLICT, INTERNAL_ERROR]
+            message: { type: string }
+            request_id: { type: string }
+            details: {}
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        profile:
+          type: object
+          nullable: true
+          properties:
+            name: { type: string }
+        preferences: { type: object, nullable: true }
+        level: { type: object, nullable: true }
+        onboardingComplete: { type: boolean }
+    Program:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        status: { type: string, enum: [draft, active, archived] }
+    WorkoutDay:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        dayNumber: { type: integer }
+        isRestDay: { type: boolean }
+    Session:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        status: { type: string, enum: [ACTIVE, PAUSED, COMPLETED, ABANDONED] }
+        isFreeWorkout: { type: boolean }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time, nullable: true }
+        exercises:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              sets:
+                type: array
+                items: { $ref: '#/components/schemas/Set' }
+    Set:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        setNumber: { type: integer }
+        reps: { type: integer, nullable: true }
+        loadKg: { type: number, nullable: true }
+        durationSeconds: { type: integer, nullable: true }
+        completed: { type: boolean }
+    Macros:
+      type: object
+      properties:
+        calories: { type: number }
+        protein: { type: number }
+        carbs: { type: number }
+        fat: { type: number }
+    NutritionLog:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        mealType: { type: string }
+        logDate: { type: string, format: date }
+        source: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              quantity: { type: number }
+              servingLabel: { type: string }
+              calories: { type: number }
+              protein: { type: number }
+              carbs: { type: number }
+              fat: { type: number }
