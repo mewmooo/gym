@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Badge, Button, Card, Field, Input, Modal, Select, Stat } from '@/components/ui';
 import {
@@ -21,6 +22,7 @@ import { getMascotTier, normalizeLevel } from '@/features/mascot/useMascotTier';
 export function ProfilePage() {
   const t = useT();
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const locale = useUiStore((s) => s.locale);
   const setLocale = useUiStore((s) => s.setLocale);
   const { data: me } = useMe();
@@ -364,7 +366,8 @@ export function ProfilePage() {
               onClick={async () => {
                 await api.delete('/profile/data');
                 setDeleteOpen(false);
-                navigate('/home');
+                await qc.invalidateQueries();
+                navigate('/onboarding', { replace: true });
               }}
             >
               {t('common.delete')}

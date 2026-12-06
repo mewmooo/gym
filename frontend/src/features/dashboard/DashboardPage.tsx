@@ -192,7 +192,7 @@ export function DashboardPage() {
           )}
         </Card>
 
-        <Card hover onClick={() => navigate('/nutrition')} className="flex flex-col">
+        <Card hover onClick={() => navigate('/nutrition?recommend=1')} className="flex flex-col">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-slate-500">
               <AppIcon name="nutrition" size={12} className="h-3 w-3" />
@@ -380,10 +380,10 @@ export function DashboardPage() {
 
       {/* ── Quick log ── */}
       <div className="grid grid-cols-2 gap-3">
-        <Button variant="secondary" onClick={() => navigate('/nutrition')} icon={<AppIcon name="forkKnife" size={16} className="h-4 w-4" />}>
+        <Button variant="secondary" onClick={() => navigate('/nutrition?add=1')} icon={<AppIcon name="forkKnife" size={16} className="h-4 w-4" />}>
           {t('dashboard.logFood')}
         </Button>
-        <Button variant="secondary" onClick={() => navigate('/progress?tab=recovery')} icon={<AppIcon name="heartPulse" size={16} className="h-4 w-4" />}>
+        <Button variant="secondary" onClick={() => navigate('/progress?tab=recovery&checkin=1')} icon={<AppIcon name="heartPulse" size={16} className="h-4 w-4" />}>
           {t('recovery.checkin')}
         </Button>
       </div>

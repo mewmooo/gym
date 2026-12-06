@@ -2,22 +2,23 @@ import { z } from 'zod';
 import { aiJson } from '../../integrations/ai/gateway.js';
 import { env } from '../../config/env.js';
 import { prisma } from '../../lib/prisma.js';
+import { booleanishSchema, confidenceSchema } from './workout-plan.js';
 
 const scanItemSchema = z.object({
   name: z.string(),
   portion: z.string().default('1 porsi'),
-  quantity: z.number().default(1),
-  calories: z.number(),
-  protein: z.number(),
-  carbs: z.number(),
-  fat: z.number(),
-  confidence: z.enum(['high', 'medium', 'low']).default('medium'),
+  quantity: z.coerce.number().default(1),
+  calories: z.coerce.number(),
+  protein: z.coerce.number(),
+  carbs: z.coerce.number(),
+  fat: z.coerce.number(),
+  confidence: confidenceSchema.default('medium'),
 });
 
 const scanSchema = z.object({
   items: z.array(scanItemSchema).min(1),
-  overallConfidence: z.enum(['high', 'medium', 'low']),
-  needsClarification: z.boolean().default(false),
+  overallConfidence: confidenceSchema,
+  needsClarification: booleanishSchema,
   clarificationQuestions: z.array(z.string()).default([]),
   notes: z.string().default(''),
 });

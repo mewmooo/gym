@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Badge, Button, Card, Field, Input, Modal, ProgressBar, Select, SkeletonCard } from '@/components/ui';
 import { ProgressRing } from '@/components/ui/ProgressRing';
@@ -32,13 +32,24 @@ export function NutritionPage() {
   const isId = locale === 'id';
   const dateLocale = locale === 'id' ? 'id-ID' : 'en-US';
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const [date, setDate] = useState(todayISO());
   const { data: journal, isLoading } = useNutritionJournal(date);
   const { data: aiStatus } = useAiStatus();
   const deleteItem = useDeleteNutritionItem();
-  const [addOpen, setAddOpen] = useState(false);
-  const [view, setView] = useState<'journal' | 'favorites'>('journal');
-  const [targetOpen, setTargetOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(() => params.get('add') === '1');
+  const [view, setView] = useState<'journal' | 'favorites'>(() => (params.get('view') === 'favorites' ? 'favorites' : 'journal'));
+  const [targetOpen, setTargetOpen] = useState(() => params.get('recommend') === '1');
+
+  // Deep-links are one-shot: clear them so closing a modal does not re-open it.
+  useEffect(() => {
+    if (!params.has('add') && !params.has('recommend') && !params.has('view')) return;
+    const next = new URLSearchParams(params);
+    next.delete('add');
+    next.delete('recommend');
+    next.delete('view');
+    setParams(next, { replace: true });
+  }, [params, setParams]);
 
   const shiftDate = (delta: number) => {
     const d = new Date(date);

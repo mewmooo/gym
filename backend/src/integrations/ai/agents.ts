@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
 import { aiJson } from '../../integrations/ai/gateway.js';
 import { ApiError } from '../../lib/errors.js';
+import { confidenceSchema, workoutPlanSchema } from './workout-plan.js';
 
 /**
  * Builds a compact, structured snapshot of the user's current fitness context.
@@ -145,38 +146,9 @@ export function contextToPrompt(ctx: UserContext): string {
   return JSON.stringify(ctx, null, 0);
 }
 
+export type { WorkoutPlan } from './workout-plan.js';
+
 // ── Workout Planning Agent ──
-
-const workoutPlanSchema = z.object({
-  programName: z.string(),
-  summary: z.string(),
-  confidence: z.enum(['high', 'medium', 'low']),
-  reasoning: z.array(z.string()).default([]),
-  days: z
-    .array(
-      z.object({
-        dayNumber: z.number(),
-        label: z.string(),
-        weekday: z.number().nullable().optional(),
-        isRestDay: z.boolean().default(false),
-        exercises: z
-          .array(
-            z.object({
-              slug: z.string(),
-              name: z.string(),
-              targetSets: z.number().default(3),
-              targetReps: z.string().default('8-12'),
-              restSeconds: z.number().default(90),
-              notes: z.string().optional(),
-            }),
-          )
-          .default([]),
-      }),
-    )
-    .min(1),
-});
-
-export type WorkoutPlan = z.infer<typeof workoutPlanSchema>;
 
 export async function generateWorkoutPlan(userId: string, extra?: string) {
   const ctx = await requireUserContext(userId);
@@ -222,7 +194,7 @@ const nutritionTargetSchema = z.object({
   protein: z.number(),
   carbs: z.number(),
   fat: z.number(),
-  confidence: z.enum(['high', 'medium', 'low']),
+  confidence: confidenceSchema,
   reasoning: z.array(z.string()),
 });
 
@@ -257,7 +229,7 @@ const performanceSchema = z.object({
   insights: z.array(z.string()),
   progressionAdvice: z.array(z.string()),
   deloadSuggested: z.boolean().default(false),
-  confidence: z.enum(['high', 'medium', 'low']),
+  confidence: confidenceSchema,
 });
 
 export async function analyzePerformance(userId: string) {
@@ -286,7 +258,7 @@ const recoverySchema = z.object({
   recommendation: z.string(),
   alternative: z.string(),
   reasoning: z.array(z.string()),
-  confidence: z.enum(['high', 'medium', 'low']),
+  confidence: confidenceSchema,
 });
 
 export async function interpretRecovery(userId: string, score: number, readiness: string, factors: unknown) {

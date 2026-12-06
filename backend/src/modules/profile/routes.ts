@@ -139,16 +139,52 @@ profileRouter.delete(
   '/data',
   asyncHandler(async (req, res) => {
     const userId = req.userId!;
-    // Explicit, ordered deletion. Cascade handles children; this documents intent.
+    // Full reset: wipe every user-generated record, achievements/gamification
+    // and the profile itself so the app returns to a brand-new state.
+    // The login (User row) and linked providers are kept.
     await prisma.$transaction([
-      prisma.aiMemory.deleteMany({ where: { userId } }),
-      prisma.aiConversation.deleteMany({ where: { userId } }),
+      // Training history before programs (sessions reference programs).
       prisma.workoutSession.deleteMany({ where: { userId } }),
+      prisma.personalRecord.deleteMany({ where: { userId } }),
+      prisma.workoutProgram.deleteMany({ where: { userId } }),
+      // Nutrition.
       prisma.nutritionLog.deleteMany({ where: { userId } }),
+      prisma.nutritionTarget.deleteMany({ where: { userId } }),
+      prisma.foodFavorite.deleteMany({ where: { userId } }),
+      prisma.foodScanRecord.deleteMany({ where: { userId } }),
+      // Habits, recovery and safety.
       prisma.habit.deleteMany({ where: { userId } }),
       prisma.recoveryLog.deleteMany({ where: { userId } }),
+      prisma.readinessCheckin.deleteMany({ where: { userId } }),
+      prisma.physicalComplaint.deleteMany({ where: { userId } }),
+      prisma.safetyAlert.deleteMany({ where: { userId } }),
+      // Goals and focus.
+      prisma.userGoal.deleteMany({ where: { userId } }),
+      prisma.userFitnessFocus.deleteMany({ where: { userId } }),
+      // AI data.
+      prisma.aiConversation.deleteMany({ where: { userId } }),
+      prisma.aiMemory.deleteMany({ where: { userId } }),
+      prisma.aiRecommendation.deleteMany({ where: { userId } }),
+      // Achievements, XP and level.
+      prisma.userAchievement.deleteMany({ where: { userId } }),
+      prisma.xpTransaction.deleteMany({ where: { userId } }),
+      prisma.userLevel.deleteMany({ where: { userId } }),
+      // Notifications and audit trails.
+      prisma.notification.deleteMany({ where: { userId } }),
+      prisma.notificationPreference.deleteMany({ where: { userId } }),
+      prisma.dataChangeLog.deleteMany({ where: { userId } }),
+      // Body, wearables, sync and return plans.
+      prisma.bodyMeasurement.deleteMany({ where: { userId } }),
+      prisma.wearableData.deleteMany({ where: { userId } }),
+      prisma.syncOperation.deleteMany({ where: { userId } }),
+      prisma.returnPlan.deleteMany({ where: { userId } }),
+      prisma.apiIdempotencyKey.deleteMany({ where: { userId } }),
+      // Profile, preferences and avatar last: this triggers onboarding again.
+      prisma.avatarCustomization.deleteMany({ where: { userId } }),
+      prisma.userPreferences.deleteMany({ where: { userId } }),
+      prisma.userProfile.deleteMany({ where: { userId } }),
     ]);
-    res.json(ok({ cleared: true }, 'Data aktivitas dihapus. Akun dan profil tetap tersimpan.'));
+    res.json(ok({ cleared: true, reset: true }, 'Semua data dihapus. Akun direset ke kondisi awal.'));
   }),
 );
 

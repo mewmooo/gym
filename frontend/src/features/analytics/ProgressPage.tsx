@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AppIcon, type IconName } from '@/components/ui/AppIcon';
 import {
@@ -62,6 +62,17 @@ export function ProgressPage() {
   const rawTab = params.get('tab');
   const tab: Tab = (TABS.some((x) => x.value === rawTab) ? rawTab : 'overview') as Tab;
   const setTab = (value: Tab) => setParams(value === 'overview' ? {} : { tab: value }, { replace: true });
+  const autoAdd = params.get('add') === '1';
+  const autoCheckin = params.get('checkin') === '1';
+
+  // One-shot deep-link actions; strip them after mount so they don't re-fire.
+  useEffect(() => {
+    if (!autoAdd && !autoCheckin) return;
+    const next = new URLSearchParams(params);
+    next.delete('add');
+    next.delete('checkin');
+    setParams(next, { replace: true });
+  }, [autoAdd, autoCheckin, params, setParams]);
 
   return (
     <div className="space-y-4 animate-fade-in">
@@ -100,9 +111,9 @@ export function ProgressPage() {
       {tab === 'overview' && <OverviewTab />}
       {tab === 'workout' && <WorkoutTab />}
       {tab === 'nutrition' && <NutritionTab />}
-      {tab === 'recovery' && <RecoveryTab />}
-      {tab === 'habits' && <HabitsTab />}
-      {tab === 'goals' && <GoalsTab />}
+      {tab === 'recovery' && <RecoveryTab initialCheckinOpen={autoCheckin} />}
+      {tab === 'habits' && <HabitsTab initialAddOpen={autoAdd} />}
+      {tab === 'goals' && <GoalsTab initialAddOpen={autoAdd} />}
       {tab === 'achievements' && <AchievementsTab />}
     </div>
   );
@@ -312,13 +323,13 @@ function NutritionTab() {
 
 // ── Recovery ──
 
-function RecoveryTab() {
+function RecoveryTab({ initialCheckinOpen = false }: { initialCheckinOpen?: boolean }) {
   const t = useT();
   const locale = useLocale();
   const { data: current } = useRecoveryScore();
   const { data: history } = useRecoveryAnalytics(30);
   const submitCheckin = useSubmitCheckin();
-  const [checkinOpen, setCheckinOpen] = useState(false);
+  const [checkinOpen, setCheckinOpen] = useState(initialCheckinOpen);
   const [answers, setAnswers] = useState({ fatigue: 3, sleepQuality: 3, soreness: 3, motivation: 3 });
 
   const submit = async () => {
@@ -449,13 +460,13 @@ function RecoveryTab() {
 
 // ── Habits ──
 
-function HabitsTab() {
+function HabitsTab({ initialAddOpen = false }: { initialAddOpen?: boolean }) {
   const t = useT();
   const { data: habits, isLoading } = useHabits();
   const logHabit = useLogHabit();
   const createHabit = useCreateHabit();
   const deleteHabit = useDeleteHabit();
-  const [addOpen, setAddOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(initialAddOpen);
   const [form, setForm] = useState({ name: '', habitType: 'checklist', targetValue: 1, unit: '' });
 
   if (isLoading) return <SkeletonCard lines={4} />;
@@ -583,13 +594,13 @@ function HabitsTab() {
 
 // ── Goals ──
 
-function GoalsTab() {
+function GoalsTab({ initialAddOpen = false }: { initialAddOpen?: boolean }) {
   const t = useT();
   const { data: goals, isLoading } = useGoals();
   const createGoal = useCreateGoal();
   const updateProgress = useUpdateGoalProgress();
   const deleteGoal = useDeleteGoal();
-  const [addOpen, setAddOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(initialAddOpen);
   const [progressOpen, setProgressOpen] = useState<string | null>(null);
   const [form, setForm] = useState({ title: '', description: '', goalType: 'supporting', targetValue: 1, unit: '' });
   const [progressValue, setProgressValue] = useState('');
