@@ -181,7 +181,7 @@ export type WorkoutPlan = z.infer<typeof workoutPlanSchema>;
 export async function generateWorkoutPlan(userId: string, extra?: string) {
   const ctx = await requireUserContext(userId);
   const exercises = await prisma.exercise.findMany({
-    select: { slug: true, name: true, equipment: true },
+    select: { slug: true, name: true, category: true, muscleGroup: true, equipment: true },
   });
 
   const { data } = await aiJson(
