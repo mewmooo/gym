@@ -11,5 +11,6 @@ coverage/
 uploads/
 .vercel/
 .superpowers/
+.secrets/
 *.log
 .DS_Store
