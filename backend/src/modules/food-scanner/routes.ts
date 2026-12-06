@@ -9,7 +9,14 @@ import { validate } from '../../middleware/validate.js';
 import { idempotency } from '../../middleware/idempotency.js';
 import { asyncHandler } from '../../middleware/error-handler.js';
 import { aiLimiter } from '../../middleware/rate-limit.js';
-import { createSignedUpload, readImage, storageMode, storeImage, toDataUrl } from '../../integrations/storage/index.js';
+import {
+  createSignedUpload,
+  mimeFromKey,
+  readImage,
+  scannerUploadMode,
+  storeImage,
+  toDataUrl,
+} from '../../integrations/storage/index.js';
 import { analyzeFoodImage, buildClarificationPrompt } from '../../integrations/ai/food-vision.js';
 
 const upload = multer({
@@ -21,7 +28,7 @@ export const scannerRouter = Router();
 scannerRouter.use(authenticate);
 
 scannerRouter.get('/upload-mode', (_req, res) => {
-  res.json(ok({ mode: storageMode() }));
+  res.json(ok({ mode: scannerUploadMode() }));
 });
 
 scannerRouter.post(
@@ -92,7 +99,7 @@ scannerRouter.post(
 
     // Read the stored object through the configured storage driver.
     const buffer = await readImage(record.imageKey);
-    const dataUrl = toDataUrl(buffer, 'image/jpeg');
+    const dataUrl = toDataUrl(buffer, mimeFromKey(record.imageKey));
 
     const result = await analyzeFoodImage(dataUrl, clarification);
 

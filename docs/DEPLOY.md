@@ -32,7 +32,9 @@ serverless) dengan database & storage di Supabase.
 ## 2. Siapkan Supabase Storage
 
 1. **Storage → New bucket**: nama `fitquest`, centang **Public bucket** (agar `imageUrl` bisa
-   ditampilkan). Batas ukuran file: minimal **8 MB**.
+   ditampilkan). Atur batas ukuran file **tepat 8 MB** dan batasi **allowed MIME types** ke
+   `image/jpeg,image/png,image/webp,image/heic` (signed upload hanya memvalidasi nilai yang
+   dideklarasikan klien, jadi batas bucket inilah yang menegakkan ukuran/tipe sebenarnya).
 2. Browser akan `PUT` langsung ke signed URL. Jika upload dari browser kena error CORS,
    tambahkan origin Vercel (`https://<app>.vercel.app`) ke daftar **allowed origins** pada
    pengaturan Storage/CORS project. Method yang diizinkan: `PUT`, `GET`, `HEAD`.
@@ -107,6 +109,7 @@ Isi di **Vercel → Project → Settings → Environment Variables**, pilih envi
 | `AI_API_KEY` | API key gateway AI |
 | `AI_MODEL_TEXT` | model teks, mis. `deep_seek` |
 | `AI_MODEL_VISION` | model yang **mendukung gambar** |
+| `AI_TIMEOUT_MS` | `45000` (harus **< maxDuration 60s** agar sempat balas `AI_UNAVAILABLE`, bukan 504) |
 
 Opsional: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (Google Sign-In masih placeholder),
 `AI_TIMEOUT_MS`, `AI_MAX_TOKENS`.
