@@ -101,7 +101,7 @@ $envVars = [ordered]@{
   SUPABASE_SERVICE_ROLE_KEY   = $serviceKey
   SUPABASE_STORAGE_BUCKET     = $bucket
 }
-foreach ($k in @('AI_GATEWAY_URL','AI_API_KEY','AI_MODEL_TEXT','AI_MODEL_VISION')) {
+foreach ($k in @('AI_GATEWAY_URL','AI_API_KEY','AI_MODEL_TEXT','AI_MODEL_VISION','AI_MAX_TOKENS','AI_TIMEOUT_MS')) {
   if ($v[$k]) { $envVars[$k] = $v[$k] }
 }
 

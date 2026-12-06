@@ -78,7 +78,6 @@ export async function generateReturnPlan(userId: string, checkin?: Record<string
   const { data } = await aiJson(
     {
       temperature: 0.3,
-      maxTokens: 1500,
       messages: [
         {
           role: 'system',

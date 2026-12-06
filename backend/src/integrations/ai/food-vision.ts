@@ -40,7 +40,6 @@ export async function analyzeFoodImage(imageDataUrl: string, clarification?: str
     {
       model: env.AI_MODEL_VISION,
       temperature: 0.2,
-      maxTokens: 1500,
       messages: [
         {
           role: 'system',

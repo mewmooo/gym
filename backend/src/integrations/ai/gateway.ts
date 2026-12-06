@@ -1,6 +1,6 @@
 import { env, isAiConfigured } from '../../config/env.js';
 import { ApiError } from '../../lib/errors.js';
-import { buildChatBody, resolveContent, type ChatContent, type ChatMessage, type ChatRole } from './request.js';
+import { buildChatBody, createSseAccumulator, resolveContent, type ChatContent, type ChatMessage, type ChatRole, type SseResult, type StreamUsage } from './request.js';
 
 export type { ChatContent, ChatMessage, ChatRole };
 
@@ -10,6 +10,7 @@ export interface AiCallOptions {
   temperature?: number;
   maxTokens?: number;
   jsonMode?: boolean;
+  reasoningEffort?: 'low' | 'medium' | 'high';
   timeoutMs?: number;
   signal?: AbortSignal;
 }
@@ -19,6 +20,92 @@ export interface AiResult {
   model: string;
   usage?: { promptTokens?: number; completionTokens?: number; totalTokens?: number };
   latencyMs: number;
+}
+
+interface GatewayPayload {
+  model?: string;
+  choices?: Array<{ message?: { content?: string | null; reasoning_content?: string | null } }>;
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+}
+
+interface GatewayOutput {
+  content: string | null;
+  model?: string;
+  usage?: StreamUsage;
+}
+
+function mapUsage(usage: GatewayPayload['usage']): StreamUsage | undefined {
+  if (!usage) return undefined;
+  return {
+    promptTokens: usage.prompt_tokens,
+    completionTokens: usage.completion_tokens,
+    totalTokens: usage.total_tokens,
+  };
+}
+
+function toOutput(sse: SseResult): GatewayOutput {
+  return {
+    content: resolveContent({ content: sse.content, reasoning_content: sse.reasoningContent }),
+    model: sse.model,
+    usage: sse.usage,
+  };
+}
+
+/** Reads an SSE body incrementally, stopping at `[DONE]` so an open socket never hangs. */
+async function readSseStream(stream: ReadableStream<Uint8Array>): Promise<GatewayOutput> {
+  const acc = createSseAccumulator();
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      acc.push(decoder.decode(value, { stream: true }));
+      if (acc.result().done) break;
+    }
+  } finally {
+    try {
+      await reader.cancel();
+    } catch {
+      /* stream already closed */
+    }
+  }
+  acc.push(decoder.decode());
+  acc.finish();
+  return toOutput(acc.result());
+}
+
+function parseSseText(text: string): GatewayOutput {
+  const acc = createSseAccumulator();
+  acc.push(text);
+  acc.finish();
+  return toOutput(acc.result());
+}
+
+/**
+ * The gateway may answer with JSON or SSE (and sometimes an SSE body behind a
+ * non-SSE content type). Handle both so a streamed/slow answer is never lost.
+ */
+async function readGatewayResponse(res: Response): Promise<GatewayOutput> {
+  const contentType = res.headers.get('content-type') ?? '';
+  if (contentType.includes('text/event-stream') && res.body) {
+    return readSseStream(res.body);
+  }
+  const text = await res.text();
+  if (text.trimStart().startsWith('data:')) {
+    return parseSseText(text);
+  }
+  let json: GatewayPayload;
+  try {
+    json = JSON.parse(text) as GatewayPayload;
+  } catch {
+    throw new ApiError('AI_INVALID_OUTPUT', 'Layanan AI mengembalikan respons yang tidak valid');
+  }
+  return {
+    content: resolveContent(json.choices?.[0]?.message),
+    model: json.model,
+    usage: mapUsage(json.usage),
+  };
 }
 
 /**
@@ -54,6 +141,7 @@ export async function aiChat(opts: AiCallOptions): Promise<AiResult> {
           temperature: opts.temperature ?? 0.6,
           maxTokens: opts.maxTokens ?? env.AI_MAX_TOKENS,
           jsonMode: opts.jsonMode,
+          reasoningEffort: opts.reasoningEffort,
         }),
       ),
       signal: controller.signal,
@@ -65,28 +153,17 @@ export async function aiChat(opts: AiCallOptions): Promise<AiResult> {
       throw new ApiError('AI_UNAVAILABLE', `Layanan AI mengembalikan status ${res.status}`);
     }
 
-    const json = (await res.json()) as {
-      model?: string;
-      choices?: Array<{ message?: { content?: string | null; reasoning_content?: string | null } }>;
-      usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
-    };
-
-    const content = resolveContent(json.choices?.[0]?.message);
+    const parsed = await readGatewayResponse(res);
+    const content = parsed.content;
     if (!content) {
       throw new ApiError('AI_INVALID_OUTPUT', 'Layanan AI mengembalikan respons kosong');
     }
 
     return {
       content,
-      model: json.model ?? model,
+      model: parsed.model ?? model,
       latencyMs: Date.now() - startedAt,
-      usage: json.usage
-        ? {
-            promptTokens: json.usage.prompt_tokens,
-            completionTokens: json.usage.completion_tokens,
-            totalTokens: json.usage.total_tokens,
-          }
-        : undefined,
+      usage: parsed.usage,
     };
   } catch (err) {
     if (err instanceof ApiError) throw err;
@@ -105,7 +182,7 @@ export async function aiChat(opts: AiCallOptions): Promise<AiResult> {
  * Every agent that needs structured output must go through this.
  */
 export async function aiJson<T>(opts: AiCallOptions, validator: (value: unknown) => T): Promise<{ data: T; raw: AiResult }> {
-  const raw = await aiChat({ ...opts, jsonMode: true });
+  const raw = await aiChat({ ...opts, reasoningEffort: opts.reasoningEffort ?? 'low', jsonMode: true });
   let parsed: unknown;
   try {
     parsed = JSON.parse(extractJson(raw.content));
