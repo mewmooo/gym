@@ -41,3 +41,20 @@ export function buildChatBody(input: {
   }
   return body;
 }
+
+export interface GatewayMessage {
+  content?: string | null;
+  reasoning_content?: string | null;
+}
+
+/**
+ * Some models put the answer in `reasoning_content` and leave `content` empty
+ * (or expose it only when streaming). Prefer `content`, fall back to reasoning.
+ */
+export function resolveContent(message: GatewayMessage | null | undefined): string | null {
+  const content = (message?.content ?? '').trim();
+  if (content) return message!.content as string;
+  const reasoning = (message?.reasoning_content ?? '').trim();
+  if (reasoning) return message!.reasoning_content as string;
+  return null;
+}

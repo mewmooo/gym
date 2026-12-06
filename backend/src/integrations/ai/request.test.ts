@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { buildChatBody } from './request.js';
+import { buildChatBody, resolveContent } from './request.js';
+
+describe('resolveContent', () => {
+  it('returns the content when present', () => {
+    expect(resolveContent({ content: 'hello' })).toBe('hello');
+  });
+
+  it('falls back to reasoning_content when content is empty', () => {
+    expect(resolveContent({ content: '   ', reasoning_content: '{"a":1}' })).toBe('{"a":1}');
+  });
+
+  it('returns null when both are empty', () => {
+    expect(resolveContent({ content: '', reasoning_content: '' })).toBeNull();
+  });
+
+  it('returns null for undefined', () => {
+    expect(resolveContent(undefined)).toBeNull();
+  });
+});
 
 describe('buildChatBody', () => {
   const messages = [{ role: 'user' as const, content: 'hi' }];

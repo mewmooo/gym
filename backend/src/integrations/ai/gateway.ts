@@ -1,6 +1,6 @@
 import { env, isAiConfigured } from '../../config/env.js';
 import { ApiError } from '../../lib/errors.js';
-import { buildChatBody, type ChatContent, type ChatMessage, type ChatRole } from './request.js';
+import { buildChatBody, resolveContent, type ChatContent, type ChatMessage, type ChatRole } from './request.js';
 
 export type { ChatContent, ChatMessage, ChatRole };
 
@@ -67,12 +67,12 @@ export async function aiChat(opts: AiCallOptions): Promise<AiResult> {
 
     const json = (await res.json()) as {
       model?: string;
-      choices?: Array<{ message?: { content?: string } }>;
+      choices?: Array<{ message?: { content?: string | null; reasoning_content?: string | null } }>;
       usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
     };
 
-    const content = json.choices?.[0]?.message?.content;
-    if (!content || typeof content !== 'string') {
+    const content = resolveContent(json.choices?.[0]?.message);
+    if (!content) {
       throw new ApiError('AI_INVALID_OUTPUT', 'Layanan AI mengembalikan respons kosong');
     }
 
