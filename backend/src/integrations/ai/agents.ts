@@ -170,7 +170,7 @@ export async function generateWorkoutPlan(userId: string, extra?: string) {
             '- Respect equipment availability, weeklyDays, sessionMinutes and experience level.',
             '- Include rest days where appropriate (isRestDay true, empty exercises).',
             '- Never prescribe a load for beginners; leave notes instead.',
-            '- Output JSON only, matching the requested schema. Write human-readable text in Indonesian.',
+            '- Output JSON only, matching the requested schema. Write all human-readable text in clear, natural Indonesian without mixing other languages or adding parenthetical translations.',
           ].join('\n'),
         },
         {
