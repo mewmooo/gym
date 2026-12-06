@@ -16,7 +16,7 @@ const scanItemSchema = z.object({
 });
 
 const scanSchema = z.object({
-  items: z.array(scanItemSchema).min(1),
+  items: z.array(scanItemSchema).default([]),
   overallConfidence: confidenceSchema,
   needsClarification: booleanishSchema,
   clarificationQuestions: z.array(z.string()).default([]),
@@ -68,6 +68,16 @@ export async function analyzeFoodImage(imageDataUrl: string, clarification?: str
     },
     (value) => scanSchema.parse(value),
   );
+
+  if (data.items.length === 0) {
+    return {
+      ...data,
+      needsClarification: true,
+      clarificationQuestions: data.clarificationQuestions.length
+        ? data.clarificationQuestions
+        : ['Tidak ada makanan yang terdeteksi. Coba foto ulang dengan pencahayaan yang lebih baik.'],
+    };
+  }
 
   return data;
 }
