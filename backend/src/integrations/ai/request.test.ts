@@ -2,19 +2,27 @@ import { describe, expect, it } from 'vitest';
 import { buildChatBody } from './request.js';
 
 describe('buildChatBody', () => {
-  const base = {
-    messages: [{ role: 'user' as const, content: 'hi' }],
-    model: 'deep_seek',
-    maxTokens: 100,
-    temperature: 0.7,
-  };
+  const messages = [{ role: 'user' as const, content: 'hi' }];
+  const base = { messages, model: 'deep_seek', temperature: 0.7 };
 
   it('disables streaming so the gateway returns JSON instead of SSE', () => {
-    expect(buildChatBody(base).stream).toBe(false);
+    expect(buildChatBody({ ...base, maxTokens: 100 }).stream).toBe(false);
+  });
+
+  it('includes max_tokens when a positive limit is given', () => {
+    expect(buildChatBody({ ...base, maxTokens: 100 }).max_tokens).toBe(100);
+  });
+
+  it('omits max_tokens when none is given so the model decides', () => {
+    expect('max_tokens' in buildChatBody(base)).toBe(false);
+  });
+
+  it('omits max_tokens when the limit is 0 (disabled)', () => {
+    expect('max_tokens' in buildChatBody({ ...base, maxTokens: 0 })).toBe(false);
   });
 
   it('includes response_format only in JSON mode', () => {
-    expect(buildChatBody(base).response_format).toBeUndefined();
-    expect(buildChatBody({ ...base, jsonMode: true }).response_format).toEqual({ type: 'json_object' });
+    expect(buildChatBody({ ...base, maxTokens: 100 }).response_format).toBeUndefined();
+    expect(buildChatBody({ ...base, maxTokens: 100, jsonMode: true }).response_format).toEqual({ type: 'json_object' });
   });
 });

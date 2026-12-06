@@ -13,7 +13,8 @@ export interface ChatRequestBody {
   model: string;
   messages: ChatMessage[];
   temperature: number;
-  max_tokens: number;
+  /** Omitted entirely when there is no positive limit, so the model decides. */
+  max_tokens?: number;
   /** The gateway defaults some models to SSE; force a single JSON response. */
   stream: false;
   response_format?: { type: 'json_object' };
@@ -22,16 +23,21 @@ export interface ChatRequestBody {
 export function buildChatBody(input: {
   messages: ChatMessage[];
   model: string;
-  maxTokens: number;
   temperature: number;
+  maxTokens?: number;
   jsonMode?: boolean;
 }): ChatRequestBody {
-  return {
+  const body: ChatRequestBody = {
     model: input.model,
     messages: input.messages,
     temperature: input.temperature,
-    max_tokens: input.maxTokens,
     stream: false,
-    ...(input.jsonMode ? { response_format: { type: 'json_object' as const } } : {}),
   };
+  if (typeof input.maxTokens === 'number' && input.maxTokens > 0) {
+    body.max_tokens = input.maxTokens;
+  }
+  if (input.jsonMode) {
+    body.response_format = { type: 'json_object' };
+  }
+  return body;
 }
